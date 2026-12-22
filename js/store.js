@@ -12,7 +12,7 @@ const when = v => (n(v, 0, 1e14) ? v : null);
 // Nimmt nur bekannte Felder mit plausiblen Werten an, auch aus fremden Backup-Dateien
 export function clean(raw) {
   const r = obj(raw), o = blank(), p = obj(r.profile);
-  if (n(p.weight, 30, 300) && n(p.height, 120, 230) && n(p.age, 14, 100)) o.profile = { sex: p.sex === 'w' ? 'w' : 'm', weight: p.weight, height: p.height, age: p.age };
+  if (n(p.weight, 30, 300) && n(p.height, 120, 230) && n(p.age, 18, 100)) o.profile = { sex: p.sex === 'w' ? 'w' : 'm', weight: p.weight, height: p.height, age: p.age };
   if (parseD(r.start)) o.start = r.start;
   if (n(r.adj, -1000, 1000)) o.adj = r.adj;
   if (parseD(r.adjDate)) o.adjDate = r.adjDate;
@@ -45,7 +45,7 @@ export function clean(raw) {
 }
 
 const read = k => { try { const t = localStorage.getItem(k); return t ? clean(JSON.parse(t)) : null; } catch { return null; } };
-export function load() { const a = read(KEY); return a?.profile ? a : read(BAK) || a || blank(); }
+export function load() { const a = read(KEY); if (a?.profile) return a; const b = read(BAK); return b?.profile ? b : a || b || blank(); }
 let nth = 0;
 export function save(S) {
   try {

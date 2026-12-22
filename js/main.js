@@ -1,15 +1,14 @@
 // Navigation, Eingaben, Sicherung, Installation.
 import * as L from './logic.js';
-import { MEALS } from './food.js';
 import { clean, blank, wipe, newSession, HABITS } from './store.js';
-import { S, replace, persist, ensure, validKey, todayIso, running, info, whenSaveFails } from './state.js';
+import { S, replace, persist, ensure, validKey, todayIso, running, info, whenSaveFails, meals, goals } from './state.js';
 import { $, esc, icon, toast, hideToast, sheet, closeSheet, chartTouch, chartLeave } from './ui.js';
 import * as V from './views.js';
 import * as M from './more.js';
 import * as W from './session.js';
 import * as T from './timer.js';
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const view = $('#view'), tabs = $('#tabs'), mini = $('#mini');
 const inst = { prompt: null, ios: 'standalone' in navigator, get standalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } };
 const TABS = [['heute', 'Heute'], ['plan', 'Plan'], ['essen', 'Essen'], ['verlauf', 'Verlauf']];
@@ -74,7 +73,6 @@ addEventListener('hashchange', () => {
 });
 
 /* ---------- Aktionen ---------- */
-const foods = MEALS.flatMap(m => m[1]);
 const ask = (title, text, act, label, v = '', red) => sheet(title, `<p>${text}</p><button class="pri${red ? ' red' : ''}" data-a="${act}" data-v="${v}">${label}</button><button class="sec wide" data-a="close">Abbrechen</button>`);
 const foodDay = () => date || todayIso();
 const commit = up => { persist(); draw(up); };
@@ -88,7 +86,7 @@ const actions = {
   reset: k => ask('Einheit löschen?', 'Alle Sätze und Notizen dieser Einheit gehen verloren.', 'x-reset', 'Löschen', k, true),
   'x-reset'(k) { delete S.s[k]; T.stopRest(); closeSheet(); commit(true); toast('Einheit gelöscht'); },
   day(v) { date = v >= todayIso() ? null : v; hideToast(); draw(); },
-  eat(v) { const m = foods[+v]; (S.food[foodDay()] ||= []).push({ n: m[0], k: m[2], p: m[3] }); commit(); toast(`${m[0]} eingetragen`, { a: 'uneatlast', t: 'Rückgängig' }); },
+  eat(v) { const m = meals().flatMap(g => g[1])[+v]; (S.food[foodDay()] ||= []).push({ n: m[0], k: m[2], p: m[3] }); commit(); toast(`${m[0]} eingetragen`, { a: 'uneatlast', t: 'Rückgängig' }); },
   uneatlast() { S.food[foodDay()]?.pop(); hideToast(); commit(); },
   uneat(v) { S.food[foodDay()].splice(+v, 1); commit(); },
   shopclear() { S.shop = {}; commit(); },
@@ -157,16 +155,18 @@ document.addEventListener('submit', e => {
     (S.food[foodDay()] ||= []).push({ n: d.n.trim().slice(0, 80) || 'Eintrag', k: Math.round(k), p: Math.round(p) });
     done(); commit(); toast('Eingetragen', { a: 'uneatlast', t: 'Rückgängig' });
   } else if (kind === 'profile') {
-    const weight = L.num(d.weight, 30, 300), height = L.num(d.height, 120, 230), age = L.num(d.age, 14, 100), first = !S.profile;
+    const weight = L.num(d.weight, 30, 300), height = L.num(d.height, 120, 230), age = L.num(d.age, 1, 100), first = !S.profile;
     if (!d.sex) return toast('Wähl Mann oder Frau. Davon hängt die Berechnung ab.');
     if (weight === null) return toast('Trag dein Gewicht in kg ein, zum Beispiel 80,4.');
     if (height === null) return toast('Trag deine Größe in cm ein, zum Beispiel 180.');
     if (age === null) return toast('Trag dein Alter als Zahl ein.');
+    if (age < 18) return toast('Die App ist für Erwachsene ab 18. Im Wachstum passen diese Kalorien nicht.');
     if (!L.parseD(d.start)) return toast('Wähl ein Startdatum.');
     S.profile = { sex: d.sex === 'w' ? 'w' : 'm', weight, height, age: Math.round(age) }; S.start = d.start;
     navigator.storage?.persist?.().catch(() => {});
     done(); if (first) hideToast(); else toast('Gespeichert');
     commit(first);
+    if (goals().lean === 'thin') sheet('Dein Gewicht ist niedrig', '<p>Für deine Größe wiegst du wenig. Die App plant deshalb kein Kaloriendefizit. Sprich mit deiner Ärztin oder deinem Arzt, bevor du mit dem Training anfängst.</p><button class="pri" data-a="close">Verstanden</button>');
   }
 });
 

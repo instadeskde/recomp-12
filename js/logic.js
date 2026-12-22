@@ -21,15 +21,21 @@ export function where(startIso, now = new Date()) {
 }
 
 const r5 = n => Math.floor(n / 5) * 5, r50 = n => Math.round(n / 50) * 50;
-export function targets(p, adj = 0) {
+// Das Defizit gilt ab BMI 23 voll und läuft bis BMI 20 aus. Darunter plant die App nur noch den Bedarf.
+// kg ist das aktuelle Gewicht, falls es seit dem Start gesunken ist.
+export function targets(p, adj = 0, kg = p.weight) {
+  const m2 = (p.height / 100) ** 2, bmi = Math.min(kg, p.weight) / m2, cut = Math.min(1, Math.max(0, (bmi - 20) / 3));
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'w' ? -161 : 5);
-  const need = bmr * 1.6, avg = need * 0.795, floor = Math.ceil(bmr / 50) * 50;
-  const prot = Math.round(2.2 * p.weight / 5) * 5, fat = Math.round(0.85 * p.weight / 5) * 5;
+  const need = bmr * 1.6, avg = need * (1 - 0.205 * cut) + (adj < 0 ? adj * cut : adj), floor = Math.max(Math.ceil(bmr / 50) * 50, Math.min(r50(need), p.sex === 'w' ? 1200 : 1500));
+  // Fettmasse braucht kein Protein: Über BMI 27 zählt das Gewicht nicht weiter mit
+  const ref = Math.min(p.weight, 27 * m2), train = Math.max(floor, r50(avg + 86)), light = Math.max(floor, r50(avg - 214));
+  // Bei wenig Kalorien dürfen Protein und Fett die Kohlenhydrate nicht verdrängen
+  const prot = Math.min(Math.round(2.2 * ref / 5) * 5, r5(light * 0.42 / 4)), fat = Math.min(Math.round(0.85 * ref / 5) * 5, r5(light * 0.32 / 9));
   const mk = k => ({ kcal: k, p: prot, f: fat, c: Math.max(0, r5((k - prot * 4 - fat * 9) / 4)) });
   const hf = 208 - 0.7 * p.age;
   return {
-    bmr: Math.round(bmr), need: r50(need), floor,
-    train: mk(Math.max(floor, r50(avg + 86 + adj))), light: mk(Math.max(floor, r50(avg - 214 + adj))),
+    bmr: Math.round(bmr), need: r50(need), floor, lean: bmi < 18.5 ? 'thin' : cut < 1 ? 'slim' : '',
+    train: mk(train), light: mk(light),
     pulse: [Math.round(hf * 0.67 / 5) * 5, Math.round(hf * 0.78 / 5) * 5],
   };
 }

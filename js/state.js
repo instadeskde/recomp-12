@@ -2,6 +2,7 @@
 import { load, save, newSession } from './store.js';
 import { DAYS, phaseOf } from './plan.js';
 import * as L from './logic.js';
+import { menu, portionFor } from './food.js';
 
 export let S = load();
 export function replace(next) { S = next; return persist(); }
@@ -63,10 +64,14 @@ export function status(k) {
 export const running = () => Object.keys(S.s).find(k => S.s[k].t0 && !S.s[k].t1);
 // Nach den zwölf Wochen gilt der Bedarf statt des Defizits
 export function goals() {
-  const g = L.targets(S.profile, S.adj);
+  const g = L.targets(S.profile, S.adj, L.weekly(S.weights).filter(x => x.n >= 3).at(-1)?.avg);
   if (now().over) g.train = g.light = { ...g.train, kcal: g.need, c: Math.floor((g.need - g.train.p * 4 - g.train.f * 9) / 20) * 5 };
   return g;
 }
+
+// Portionen und Einkauf richten sich nach den Zielen am Trainingstag
+export const size = () => portionFor(goals().train);
+export const meals = () => menu(size());
 
 export function setText(ex, s) {
   if (ex.t === 'zeit') return `${s.r} s`;

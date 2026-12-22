@@ -1,8 +1,8 @@
 // Die Hauptseiten: Heute, Plan, Tagesansicht, Essen.
 import { DAYS, PHASES, SH, FULL, blocksOf, minutesOf } from './plan.js';
-import { MEALS, SHOP } from './food.js';
+import { shopping } from './food.js';
 import * as L from './logic.js';
-import { S, info, exList, setsOf, advice, status, progress, now, goals, dateOf, todayIso, setsText, goalText, exById } from './state.js';
+import { S, info, exList, setsOf, advice, status, progress, now, goals, dateOf, todayIso, setsText, goalText, exById, meals, size } from './state.js';
 import { esc, icon } from './ui.js';
 import { justDone } from './session.js';
 
@@ -83,6 +83,10 @@ export function weigh() {
   return `<section><h2>Messen</h2>${row('weight', 'wt', 'Gewicht heute', v, '80,4', 'kg')}${both ? row('waist', 'ws', 'Bauchumfang', u, '94', 'cm') : ''}
     <p class="mut">${same ? `Schnitt dieser Woche: ${L.fmt(wk.avg, 1)} kg aus ${wk.n} ${wk.n === 1 ? 'Messung' : 'Messungen'}.` : 'Am besten morgens nach der Toilette. Nur der Wochenschnitt zählt.'}${both && !u ? ' Den Bauch misst du auf Nabelhöhe, entspannt ausgeatmet.' : ''}</p></section>`;
 }
+export const LEAN = {
+  slim: 'Du bist schon schlank. Deshalb plant die App nur wenig oder gar kein Defizit.',
+  thin: 'Dein Gewicht ist für deine Größe niedrig. Deshalb plant die App kein Defizit. Sprich vor dem Training mit deiner Ärztin oder deinem Arzt.',
+};
 const sum = d => (S.food[d] || []).reduce((a, x) => ({ k: a.k + x.k, p: a.p + x.p }), { k: 0, p: 0 });
 const goalFor = d => { const g = goals(); return L.isLight(L.dow(d)) ? g.light : g.train; };
 function meters(d) {
@@ -127,18 +131,19 @@ export function tag(k) {
 /* ---------- Essen ---------- */
 export function essen(date, open) {
   const d = L.parseD(date) || new Date(), k = L.iso(d), g = goalFor(d), list = S.food[k] || [], s = sum(k), isT = k === todayIso();
-  const rk = g.kcal - s.k, rp = g.p - s.p, all = MEALS.flatMap(m => m[1]), miss = m => Math.abs(rp - m[3]) + Math.abs(rk - m[2]) / 40;
+  const rk = g.kcal - s.k, rp = g.p - s.p, lean = goals().lean, menu = meals(), all = menu.flatMap(m => m[1]), miss = m => Math.abs(rp - m[3]) + Math.abs(rk - m[2]) / 40;
   const fit = rk > 100 && rp > 5 && list.length ? all.filter(m => m[2] <= rk + 40).sort((a, b) => miss(a) - miss(b))[0] : null;
   const box = (id, head, body, extra = '') => `<details class="meal" data-d="${id}" ${open.has(id) ? 'open' : ''}><summary>${head}${extra ? `<span>${extra}</span>` : ''}</summary>${body}</details>`;
   return top(long(d), now().over ? 'Essen' : L.isLight(L.dow(d)) ? 'Leichter Tag' : 'Trainingstag') + `
     <div class="days"><button class="sec" data-a="day" data-v="${L.iso(L.addDays(d, -1))}">${icon('back')}Tag davor</button>${isT ? '' : `<button class="sec" data-a="day" data-v="${L.iso(L.addDays(d, 1))}">Tag danach${icon('fwd')}</button>`}</div>
     <section class="tight">${meters(d)}<p class="mut">Dazu etwa ${g.c} g Kohlenhydrate und ${g.f} g Fett.${rk > 0 && list.length ? ` Übrig: ${kilo(rk)} kcal${rp > 0 ? ` und ${rp} g Protein` : ''}.` : ''}</p>
+      ${lean && !now().over ? `<p class="mut">${LEAN[lean]}</p>` : ''}
       ${fit ? `<p class="note">Passt jetzt gut: <button class="lnk" data-a="eat" data-v="${all.indexOf(fit)}">${fit[0]} eintragen</button></p>` : ''}</section>
     ${list.length ? `<section><h2>Gegessen</h2><ol class="exs">${list.map((x, i) => `<li><span>${esc(x.n)}<small>${kilo(x.k)} kcal, ${x.p} g Protein</small></span><button class="icon" data-a="uneat" data-v="${i}" aria-label="${esc(x.n)} entfernen">${icon('x')}</button></li>`).join('')}</ol></section>` : ''}
-    <section><h2>Eintragen</h2>${MEALS.map(([n, m], gi) => box('m' + gi, n, m.map(x => `<button class="row" data-a="eat" data-v="${all.indexOf(x)}"><span>${x[0]}<small>${x[1]}</small></span><b>${x[2]} kcal<small>${x[3]} g Protein</small></b></button>`).join(''))).join('')}
+    <section><h2>Eintragen</h2>${menu.map(([n, m], gi) => box('m' + gi, n, m.map(x => `<button class="row" data-a="eat" data-v="${all.indexOf(x)}"><span>${x[0]}<small>${x[1]}</small></span><b>${x[2]} kcal<small>${x[3]} g Protein</small></b></button>`).join(''))).join('')}
       ${box('own', 'Etwas anderes', '<form data-f="food" class="own"><label class="fld">Was<input name="n" maxlength="80" autocomplete="off" enterkeyhint="next"></label><div class="grid2"><label class="fld">Kalorien<input name="k" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label><label class="fld">Protein in g<input name="p" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label></div><button class="pri">Hinzufügen</button></form>')}
-      <p class="mut">Gerundete Richtwerte, alle Mengen roh gewogen.</p></section>
-    <section><h2>Einkaufsliste<span>für eine Woche</span></h2>${SHOP.map(([n, l], gi) => { const c = l.filter((_, i) => S.shop[`${gi}-${i}`]).length; return box('s' + gi, n, l.map((x, i) => `<label class="tick"><input type="checkbox" data-c="shop" value="${gi}-${i}" ${S.shop[`${gi}-${i}`] ? 'checked' : ''}><i>${icon('check')}</i><span>${x}</span></label>`).join(''), c ? `${c} von ${l.length}` : `${l.length}`); }).join('')}
+      <p class="mut">Die Mengen passen zu deinen Zielen. Gerundete Richtwerte, alles roh gewogen.</p></section>
+    <section><h2>Einkaufsliste<span>für eine Woche</span></h2>${shopping(size()).map(([n, l], gi) => { const c = l.filter((_, i) => S.shop[`${gi}-${i}`]).length; return box('s' + gi, n, l.map((x, i) => `<label class="tick"><input type="checkbox" data-c="shop" value="${gi}-${i}" ${S.shop[`${gi}-${i}`] ? 'checked' : ''}><i>${icon('check')}</i><span>${x}</span></label>`).join(''), c ? `${c} von ${l.length}` : `${l.length}`); }).join('')}
       ${Object.keys(S.shop).length ? '<button class="sec wide" data-a="shopclear">Alle Haken entfernen</button>' : ''}</section>
-    <section><h2>Regeln</h2><ul class="dots"><li>Protein zu jeder Mahlzeit, 30 bis 45 g.</li><li>Halber Teller Gemüse, dazu Protein, Kohlenhydrate und etwas Fett.</li><li>Trink Wasser, Kaffee, Tee oder Zero. Alkohol so weit wie möglich streichen.</li><li>Sonntag und Mittwoch vorkochen.</li></ul></section>`;
+    <section><h2>Regeln</h2><ul class="dots"><li>Protein zu jeder Mahlzeit, ${Math.round(g.p / 30) * 5} bis ${Math.round(g.p / 20) * 5} g.</li><li>Halber Teller Gemüse, dazu Protein, Kohlenhydrate und etwas Fett.</li><li>Trink Wasser, Kaffee, Tee oder Zero. Alkohol so weit wie möglich streichen.</li><li>Sonntag und Mittwoch vorkochen.</li></ul></section>`;
 }

@@ -1,6 +1,6 @@
 // Legt die ganze App beim ersten Öffnen im Cache ab. Danach startet sie ohne Netz.
 // Bei jeder Änderung an den Dateien CACHE hochzählen, sonst bleibt die alte Fassung.
-const CACHE = 'recomp12-v1';
+const CACHE = 'recomp12-v2';
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'fonts/bc700.woff2',
   'js/main.js', 'js/views.js', 'js/more.js', 'js/session.js', 'js/timer.js', 'js/ui.js', 'js/state.js', 'js/store.js', 'js/logic.js', 'js/plan.js', 'js/food.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
