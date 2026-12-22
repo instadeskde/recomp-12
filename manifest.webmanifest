@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Recomp 12",
+  "short_name": "Recomp 12",
+  "description": "Trainingsplan, Trainingstagebuch und Ernährung für zwölf Wochen. Läuft offline.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f8",
+  "theme_color": "#f4f5f8",
+  "categories": ["fitness", "health"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Essen eintragen", "url": "./#essen" },
+    { "name": "Verlauf", "url": "./#verlauf" }
+  ]
+}
